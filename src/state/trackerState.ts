@@ -1,5 +1,10 @@
 import { ALL_CRAVINGS } from '../data/cravingsSchedule.ts';
-import { LEGENDARIES, LEGENDARY_RUNE_COSTS } from '../data/legendaries.ts';
+import {
+  ALL_LEGENDARY_IDS,
+  LEGENDARIES,
+  LEGENDARY_RUNE_COSTS,
+  calculateEstimatedPrismRunes,
+} from '../data/legendaries.ts';
 import type { CravingRecord, LegendaryMinionId, RuneCost, TrackerRunState } from './types.ts';
 import { decodeStateFromUrl } from './urlCodec.ts';
 
@@ -39,17 +44,71 @@ export class TrackerStateManager {
     };
   }
 
+  private normalizeLoadedState(raw: Partial<TrackerRunState>): TrackerRunState {
+    const defaultState = this.createDefaultState();
+    let selectedBracket = raw.selectedBracket || defaultState.selectedBracket;
+    if (selectedBracket === '401-900') selectedBracket = '401-800';
+    if (selectedBracket === '901-1000') selectedBracket = '801-1000';
+
+    const loadedCravings = raw.completedCravings || {};
+    const completedCravings: Record<number, CravingRecord> = {};
+
+    for (const craving of ALL_CRAVINGS) {
+      const defaultRecord = defaultState.completedCravings[craving.slotNumber];
+      const existing = loadedCravings[craving.slotNumber];
+
+      if (!existing) {
+        completedCravings[craving.slotNumber] = defaultRecord;
+        continue;
+      }
+
+      const fallbackMinionId = craving.scriptedMinionId || craving.allowedPool[0] || 'lich';
+      const hasValidMinion =
+        typeof existing.selectedMinionId === 'string' &&
+        Object.prototype.hasOwnProperty.call(LEGENDARIES, existing.selectedMinionId);
+
+      let selectedMinionId: LegendaryMinionId = hasValidMinion
+        ? existing.selectedMinionId
+        : fallbackMinionId;
+      const isCompleted = Boolean(existing.isCompleted);
+
+      // v1 -> v2 migration: update uncompleted slots that became scripted (e.g. 110, 165, 250),
+      // while preserving user-picked minions on already-completed slots.
+      if (
+        craving.isScripted &&
+        craving.scriptedMinionId &&
+        !isCompleted &&
+        selectedMinionId !== craving.scriptedMinionId
+      ) {
+        selectedMinionId = craving.scriptedMinionId;
+      }
+
+      completedCravings[craving.slotNumber] = {
+        slotNumber: craving.slotNumber,
+        selectedMinionId,
+        isCompleted,
+        ...(existing.completedAt !== undefined ? { completedAt: existing.completedAt } : {}),
+      };
+    }
+
+    return {
+      ...defaultState,
+      ...raw,
+      selectedBracket,
+      completedCravings,
+    };
+  }
+
   private loadInitialState(): TrackerRunState {
     // 1. Check if URL has shared data query parameter
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const stateFromUrl = decodeStateFromUrl(urlParams);
       if (stateFromUrl) {
-        if (stateFromUrl.selectedBracket === '401-900') stateFromUrl.selectedBracket = '401-800';
-        if (stateFromUrl.selectedBracket === '901-1000') stateFromUrl.selectedBracket = '801-1000';
+        const normalized = this.normalizeLoadedState(stateFromUrl);
         // Save to localStorage as well
-        this.saveToStorage(stateFromUrl);
-        return stateFromUrl;
+        this.saveToStorage(normalized);
+        return normalized;
       }
     }
 
@@ -59,18 +118,7 @@ export class TrackerStateManager {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed.selectedBracket === '401-900') parsed.selectedBracket = '401-800';
-          if (parsed.selectedBracket === '901-1000') parsed.selectedBracket = '801-1000';
-          // Merge with all cravings to ensure schema completeness
-          const defaultState = this.createDefaultState();
-          return {
-            ...defaultState,
-            ...parsed,
-            completedCravings: {
-              ...defaultState.completedCravings,
-              ...(parsed.completedCravings || {}),
-            },
-          };
+          return this.normalizeLoadedState(parsed);
         }
       } catch (err) {
         console.error('Failed to load state from localStorage:', err);
@@ -180,20 +228,7 @@ export class TrackerStateManager {
   }
 
   public importState(newState: TrackerRunState) {
-    const defaultState = this.createDefaultState();
-    let selectedBracket = newState.selectedBracket || 'all';
-    if (selectedBracket === '401-900') selectedBracket = '401-800';
-    if (selectedBracket === '901-1000') selectedBracket = '801-1000';
-
-    this.state = {
-      ...defaultState,
-      ...newState,
-      selectedBracket,
-      completedCravings: {
-        ...defaultState.completedCravings,
-        ...(newState.completedCravings || {}),
-      },
-    };
+    this.state = this.normalizeLoadedState(newState);
     this.notify();
   }
 
@@ -211,20 +246,10 @@ export class TrackerStateManager {
 
     let directWobularEarned = 0;
     let totalCompletedCount = 0;
-    const minionCounts: Record<LegendaryMinionId, number> = {
-      lich: 0,
-      gorgon: 0,
-      harpy: 0,
-      robo_chicken: 0,
-      reaper: 0,
-      cyclops: 0,
-      archdemon: 0,
-      shield_bot: 0,
-      soul_stalker: 0,
-      the_cursed: 0,
-      the_colossus: 0,
-      the_infernal: 0,
-    };
+    let prismsSpent = 0;
+    const minionCounts = Object.fromEntries(
+      ALL_LEGENDARY_IDS.map((id) => [id, 0])
+    ) as Record<LegendaryMinionId, number>;
 
     for (const craving of ALL_CRAVINGS) {
       if (craving.level > this.state.maxDevourerLevel) continue;
@@ -238,6 +263,7 @@ export class TrackerStateManager {
         // Direct base Wobular reward from minion
         const minionInfo = LEGENDARIES[minionId];
         directWobularEarned += minionInfo?.baseWobular || 2;
+        prismsSpent += minionInfo?.prismCost || 0;
 
         // Rune costs
         const costs = LEGENDARY_RUNE_COSTS[minionId] || {};
@@ -260,6 +286,16 @@ export class TrackerStateManager {
       runesSpent.moon +
       runesSpent.death +
       runesSpent.cosmic;
+
+    const estimatedPrismRunes = calculateEstimatedPrismRunes(prismsSpent);
+    const estimatedPrismRunesSum =
+      estimatedPrismRunes.ice +
+      estimatedPrismRunes.poison +
+      estimatedPrismRunes.blood +
+      estimatedPrismRunes.moon +
+      estimatedPrismRunes.death +
+      estimatedPrismRunes.cosmic;
+    const grandTotalRunesWithEstimate = totalRunesSpentSum + estimatedPrismRunesSum;
 
     // Calculate Projected Remaining Runes for uncompleted cravings up to maxDevourerLevel
     const remainingRunes: Required<RuneCost> = {
@@ -304,6 +340,10 @@ export class TrackerStateManager {
     return {
       runesSpent,
       totalRunesSpentSum,
+      prismsSpent,
+      estimatedPrismRunes,
+      estimatedPrismRunesSum,
+      grandTotalRunesWithEstimate,
       directWobularEarned,
       handbagWobularEarned,
       totalWobularWithHandbag,

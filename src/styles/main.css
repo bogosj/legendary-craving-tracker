@@ -93,11 +93,72 @@ body {
 }
 
 .wiki-rune-icon,
-.wiki-wobular-icon {
+.wiki-wobular-icon,
+.wiki-prism-icon {
   display: inline-block;
   vertical-align: middle;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+/* Smooth rotating accent colour for Mother's legendaries & Prism pill */
+@property --accent-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #38bdf8;
+}
+
+@keyframes accent-cycle {
+  0%, 100% {
+    --accent-color: #38bdf8;
+  }
+  33.333% {
+    --accent-color: #4ade80;
+  }
+  66.667% {
+    --accent-color: #c084fc;
+  }
+}
+
+@keyframes accent-text-cycle {
+  0%, 100% {
+    color: #38bdf8;
+  }
+  33.333% {
+    color: #4ade80;
+  }
+  66.667% {
+    color: #c084fc;
+  }
+}
+
+.accent-cycle {
+  --accent-color: #38bdf8;
+}
+
+.craving-name.accent-cycle,
+.legendary-card-pill.accent-cycle .legendary-card-name {
+  color: var(--accent-color);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .accent-cycle {
+    animation: accent-cycle var(--accent-cycle-duration, 9000ms) linear infinite;
+  }
+
+  .craving-name.accent-cycle {
+    animation:
+      accent-cycle var(--accent-cycle-duration, 9000ms) linear infinite,
+      accent-text-cycle var(--accent-cycle-duration, 9000ms) linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accent-cycle,
+  .craving-name.accent-cycle {
+    --accent-color: #38bdf8;
+    animation: none;
+  }
 }
 
 .logo-title h1 {
@@ -427,16 +488,89 @@ body {
   min-width: 0;
 }
 
+.rune-pill-values {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  min-width: 0;
+}
+
 .rune-pill-val {
   margin-left: auto;
   font-feature-settings: 'tnum';
   white-space: nowrap;
 }
 
+.rune-pill-est {
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--text-muted);
+  font-feature-settings: 'tnum';
+  white-space: nowrap;
+}
+
+.prism-pill {
+  grid-column: 1 / -1;
+  border-left: 3px solid var(--accent-color);
+}
+
+.prism-pill-label-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.prism-pill-est {
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--text-muted);
+  font-feature-settings: 'tnum';
+}
+
+.prism-pill-val {
+  color: var(--accent-color);
+}
+
+.runes-total-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: auto;
+}
+
+.runes-total-value {
+  color: var(--text-main);
+  font-feature-settings: 'tnum';
+}
+
+.runes-total-est {
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.prism-cost-pill {
+  border-color: rgba(56, 189, 248, 0.25);
+  background-color: rgba(15, 18, 29, 0.95);
+}
+
 /* Legendaries Breakdown Grid (Larger Pills / Cards with Wiki Sprites) */
 .legendaries-breakdown-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 0.75rem;
 }
 
@@ -716,6 +850,7 @@ body {
 .craving-runes-preview {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
   font-size: 0.8rem;
   font-weight: 700;

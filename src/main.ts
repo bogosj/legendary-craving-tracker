@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { ACCENT_CYCLE_DURATION_MS } from './config/uiConfig.ts';
 import { BracketTabsComponent } from './ui/components/BracketTabs.ts';
 import { CravingListComponent } from './ui/components/CravingList.ts';
 import { DashboardComponent } from './ui/components/Dashboard.ts';
@@ -12,6 +13,7 @@ function initApp() {
   if (!appEl) return;
 
   appEl.className = 'app-container';
+  document.documentElement.style.setProperty('--accent-cycle-duration', `${ACCENT_CYCLE_DURATION_MS}ms`);
 
   // Create containers for each component
   const headerContainer = document.createElement('div');

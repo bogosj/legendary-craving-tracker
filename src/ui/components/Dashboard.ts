@@ -1,7 +1,7 @@
-import { LEGENDARIES } from '../../data/legendaries.ts';
+import { ALL_LEGENDARY_IDS, LEGENDARIES } from '../../data/legendaries.ts';
 import { trackerState } from '../../state/trackerState.ts';
-import type { LegendaryMinionId, RuneType } from '../../state/types.ts';
-import { getMinionBadgeIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
+import type { RuneType } from '../../state/types.ts';
+import { getMinionBadgeIconSvg, getPrismIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
 
 export class DashboardComponent {
   private container: HTMLElement;
@@ -24,7 +24,7 @@ export class DashboardComponent {
       { type: 'cosmic', label: 'Cosmic', color: 'var(--rune-cosmic)' },
     ];
 
-    const allMinionKeys = Object.keys(LEGENDARIES) as LegendaryMinionId[];
+    const allMinionKeys = ALL_LEGENDARY_IDS;
 
     this.container.innerHTML = `
       <section class="dashboard-grid">
@@ -41,11 +41,42 @@ export class DashboardComponent {
                 <div class="rune-pill" style="border-left: 3px solid ${r.color};">
                   ${getRuneIconSvg(r.type, 18)}
                   <span>${r.label}</span>
-                  <span class="rune-pill-val" style="color: ${r.color};">${totals.runesSpent[r.type].toLocaleString()}</span>
+                  <div class="rune-pill-values">
+                    <span class="rune-pill-val" style="color: ${r.color};">${totals.runesSpent[r.type].toLocaleString()}</span>
+                    ${
+                      totals.estimatedPrismRunes[r.type] > 0
+                        ? `<span class="rune-pill-est">+~${totals.estimatedPrismRunes[r.type].toLocaleString()} est.</span>`
+                        : ''
+                    }
+                  </div>
                 </div>
               `
               )
               .join('')}
+            <div
+              class="rune-pill prism-pill accent-cycle"
+              title="Prisms required for Tercet. Estimated rune cost assumes a continuous 3-step Lv1 Prism build cycle (1st: 300 Moon + 600 Ice, 2nd: 250 Death + 500 Poison, 3rd: 200 Cosmic + 400 Blood) and is kept separate from known rune totals."
+            >
+              ${getPrismIconSvg(18)}
+              <div class="prism-pill-label-group">
+                <span>Prisms</span>
+                <span class="prism-pill-est">~${totals.estimatedPrismRunesSum.toLocaleString()} runes (est.)</span>
+              </div>
+              <span class="rune-pill-val prism-pill-val">${totals.prismsSpent.toLocaleString()}</span>
+            </div>
+          </div>
+          <div
+            class="runes-total-footer"
+            title="Total known runes from completed legendaries${totals.estimatedPrismRunesSum > 0 ? ` plus estimated Prism build runes (~${totals.grandTotalRunesWithEstimate.toLocaleString()} combined)` : ''}"
+          >
+            <span>Total Runes:</span>
+            <span class="runes-total-value">
+              <strong>${totals.totalRunesSpentSum.toLocaleString()} known</strong>${
+                totals.estimatedPrismRunesSum > 0
+                  ? ` + <em class="runes-total-est">~${totals.estimatedPrismRunesSum.toLocaleString()} est.</em>`
+                  : ''
+              }
+            </span>
           </div>
         </div>
 
@@ -84,13 +115,14 @@ export class DashboardComponent {
             .map((minionId) => {
               const count = totals.minionCounts[minionId] || 0;
               const info = LEGENDARIES[minionId];
+              const hasCyclingAccent = Boolean(info.accentColors?.length);
               return `
-                <div class="legendary-card-pill ${count > 0 ? 'active' : ''}" style="--accent-color: ${info.accentColor};">
+                <div class="legendary-card-pill ${count > 0 ? 'active' : ''} ${hasCyclingAccent ? 'accent-cycle' : ''}"${hasCyclingAccent ? '' : ` style="--accent-color: ${info.accentColor};"`}>
                   <div class="legendary-sprite-box">
                     ${getMinionBadgeIconSvg(minionId, 36)}
                   </div>
                   <div class="legendary-card-info">
-                    <span class="legendary-card-name" style="color: ${info.accentColor};">${info.name}</span>
+                    <span class="legendary-card-name"${hasCyclingAccent ? '' : ` style="color: ${info.accentColor};"`}>${info.name}</span>
                     <span class="legendary-card-recipe">${info.recipeDescription}</span>
                   </div>
                   <div class="legendary-card-count ${count > 0 ? 'highlight' : ''}">

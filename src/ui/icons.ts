@@ -1,4 +1,43 @@
+import { PRISM_ICON_ROTATION_MS } from '../config/uiConfig.ts';
 import type { LegendaryMinionId, RuneType } from '../state/types.ts';
+
+const PRISM_COLORS: readonly RuneType[] = ['ice', 'poison', 'blood', 'moon', 'death', 'cosmic'];
+let currentPrismColor: RuneType = PRISM_COLORS[Math.floor(Math.random() * PRISM_COLORS.length)];
+let prismRotationStarted = false;
+const preloadedPrismImages: HTMLImageElement[] = [];
+
+function getPrismImageSrc(color: RuneType): string {
+  return `./images/prism_${color}.webp`;
+}
+
+function ensurePrismRotationStarted() {
+  if (prismRotationStarted || typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  prismRotationStarted = true;
+
+  for (const color of PRISM_COLORS) {
+    const img = new Image();
+    img.src = getPrismImageSrc(color);
+    preloadedPrismImages.push(img);
+  }
+
+  window.setInterval(() => {
+    const candidates = PRISM_COLORS.filter((c) => c !== currentPrismColor);
+    currentPrismColor = candidates[Math.floor(Math.random() * candidates.length)];
+    const nextSrc = getPrismImageSrc(currentPrismColor);
+
+    document.querySelectorAll<HTMLImageElement>('img.wiki-prism-icon').forEach((img) => {
+      img.src = nextSrc;
+      img.dataset.prismColor = currentPrismColor;
+    });
+  }, PRISM_ICON_ROTATION_MS);
+}
+
+export function getPrismIconSvg(size = 20): string {
+  ensurePrismRotationStarted();
+  return `<img src="${getPrismImageSrc(currentPrismColor)}" data-prism-color="${currentPrismColor}" alt="Prism" title="Prism" width="${size}" height="${size}" class="wiki-prism-icon" style="image-rendering: pixelated; vertical-align: middle; object-fit: contain;" />`;
+}
 
 export function getRuneIconSvg(type: RuneType, size = 20): string {
   const imageMap: Record<RuneType, { src: string; alt: string }> = {
