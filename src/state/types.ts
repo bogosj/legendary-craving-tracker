@@ -10,7 +10,10 @@ export type LegendaryMinionId =
   | 'soul_stalker'
   | 'the_cursed'
   | 'the_colossus'
-  | 'the_infernal';
+  | 'the_infernal'
+  | 'singularity'
+  | 'binary'
+  | 'tercet';
 
 export type RuneType = 'ice' | 'poison' | 'blood' | 'moon' | 'death' | 'cosmic';
 
@@ -26,11 +29,14 @@ export interface RuneCost {
 export interface LegendaryInfo {
   id: LegendaryMinionId;
   name: string;
-  group: number;
+  group: number; // 1-4 existing groups, 5 = "Mother's"
+  groupName?: string;
   baseWobular: number;
   runeCosts: RuneCost;
+  prismCost?: number;
   recipeDescription: string;
   accentColor: string;
+  accentColors?: string[];
 }
 
 export interface CravingDefinition {
