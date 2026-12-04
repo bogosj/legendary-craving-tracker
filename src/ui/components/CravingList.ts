@@ -2,7 +2,7 @@ import { ALL_CRAVINGS, getBracketForSlot } from '../../data/cravingsSchedule.ts'
 import { LEGENDARIES, LEGENDARY_RUNE_COSTS } from '../../data/legendaries.ts';
 import { trackerState } from '../../state/trackerState.ts';
 import type { CravingDefinition, LegendaryMinionId, RuneType } from '../../state/types.ts';
-import { getMinionBadgeIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
+import { getMinionBadgeIconSvg, getPrismIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
 import { showToast } from '../toast.ts';
 
 export class CravingListComponent {
@@ -68,7 +68,11 @@ export class CravingListComponent {
       if (!cardEl) return;
 
       const record = trackerState.getState().completedCravings[craving.slotNumber];
-      const selectedMinionId = record?.selectedMinionId || craving.allowedPool[0] || 'lich';
+      const fallbackMinionId = craving.scriptedMinionId || craving.allowedPool[0] || 'lich';
+      const selectedMinionId =
+        record?.selectedMinionId && LEGENDARIES[record.selectedMinionId]
+          ? record.selectedMinionId
+          : fallbackMinionId;
       const minionInfo = LEGENDARIES[selectedMinionId];
 
       const toggleAction = () => {
@@ -113,8 +117,13 @@ export class CravingListComponent {
   ): string {
     const record = state.completedCravings[craving.slotNumber];
     const isCompleted = Boolean(record?.isCompleted);
-    const selectedMinionId = record?.selectedMinionId || craving.allowedPool[0] || 'lich';
+    const fallbackMinionId = craving.scriptedMinionId || craving.allowedPool[0] || 'lich';
+    const selectedMinionId =
+      record?.selectedMinionId && LEGENDARIES[record.selectedMinionId]
+        ? record.selectedMinionId
+        : fallbackMinionId;
     const minionInfo = LEGENDARIES[selectedMinionId];
+    const hasCyclingAccent = Boolean(minionInfo.accentColors?.length);
     const runeCosts = LEGENDARY_RUNE_COSTS[selectedMinionId] || {};
     const isActiveTarget = craving.slotNumber === activeSlot && !isCompleted;
 
@@ -141,7 +150,7 @@ export class CravingListComponent {
               <span class="craving-sprite-thumb">
                 ${getMinionBadgeIconSvg(selectedMinionId, 24)}
               </span>
-              <span class="craving-name" style="color: ${minionInfo.accentColor};">
+              <span class="craving-name${hasCyclingAccent ? ' accent-cycle' : ''}"${hasCyclingAccent ? '' : ` style="color: ${minionInfo.accentColor};"`}>
                 ${minionInfo.name}
               </span>
               ${
@@ -204,6 +213,16 @@ export class CravingListComponent {
               `
               )
               .join('')}
+            ${
+              minionInfo.prismCost
+                ? `
+                <div class="rune-pill prism-cost-pill" style="padding: 0.2rem 0.4rem; font-size: 0.75rem;" title="${minionInfo.prismCost} Lv1 Prisms required (cost cycles across rune types)">
+                  ${getPrismIconSvg(14)}
+                  <span>${minionInfo.prismCost} Prisms</span>
+                </div>
+              `
+                : ''
+            }
           </div>
 
           <!-- Direct Reward Preview -->

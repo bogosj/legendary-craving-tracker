@@ -2,7 +2,7 @@ import { ALL_CRAVINGS } from '../../data/cravingsSchedule.ts';
 import { LEGENDARIES, LEGENDARY_RUNE_COSTS } from '../../data/legendaries.ts';
 import { trackerState } from '../../state/trackerState.ts';
 import type { CravingDefinition, LegendaryMinionId, RuneType, TrackerRunState } from '../../state/types.ts';
-import { getMinionBadgeIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
+import { getMinionBadgeIconSvg, getPrismIconSvg, getRuneIconSvg, getWobularIconSvg } from '../icons.ts';
 import { showToast } from '../toast.ts';
 
 export class NextUpCravingComponent {
@@ -23,13 +23,17 @@ export class NextUpCravingComponent {
 
     let recentBarHtml = '';
     if (lastCompleted) {
-      const minionInfo = LEGENDARIES[lastCompleted.record.selectedMinionId];
+      const recentMinionId =
+        lastCompleted.record.selectedMinionId && LEGENDARIES[lastCompleted.record.selectedMinionId]
+          ? lastCompleted.record.selectedMinionId
+          : 'lich';
+      const minionInfo = LEGENDARIES[recentMinionId];
       recentBarHtml = `
         <div class="recently-completed-bar">
           <div class="recently-completed-info">
             <span class="recent-tag">Last Done:</span>
             <span class="recent-minion-badge">
-              ${getMinionBadgeIconSvg(lastCompleted.record.selectedMinionId, 16)}
+              ${getMinionBadgeIconSvg(recentMinionId, 16)}
               <strong>#${lastCompleted.slotNumber}</strong> ${minionInfo.name}
             </span>
           </div>
@@ -103,7 +107,11 @@ export class NextUpCravingComponent {
       if (!cardEl) return;
 
       const record = trackerState.getState().completedCravings[craving.slotNumber];
-      const selectedMinionId = record?.selectedMinionId || craving.allowedPool[0] || 'lich';
+      const fallbackMinionId = craving.scriptedMinionId || craving.allowedPool[0] || 'lich';
+      const selectedMinionId =
+        record?.selectedMinionId && LEGENDARIES[record.selectedMinionId]
+          ? record.selectedMinionId
+          : fallbackMinionId;
       const minionInfo = LEGENDARIES[selectedMinionId];
 
       const checkbox = cardEl.querySelector('.craving-checkbox');
@@ -136,8 +144,17 @@ export class NextUpCravingComponent {
   ): string {
     const record = state.completedCravings[craving.slotNumber];
     const isCompleted = Boolean(record?.isCompleted);
-    const selectedMinionId = record?.selectedMinionId || craving.allowedPool[0] || 'lich';
+    const fallbackMinionId = craving.scriptedMinionId || craving.allowedPool[0] || 'lich';
+    const selectedMinionId =
+      record?.selectedMinionId && LEGENDARIES[record.selectedMinionId]
+        ? record.selectedMinionId
+        : fallbackMinionId;
     const minionInfo = LEGENDARIES[selectedMinionId];
+    const hasCyclingAccent = Boolean(minionInfo.accentColors?.length);
+    const nameStyleParts: string[] = [];
+    if (!hasCyclingAccent) nameStyleParts.push(`color: ${minionInfo.accentColor}`);
+    if (isNextUp) nameStyleParts.push('font-size: 1.05rem');
+    const nameStyleAttr = nameStyleParts.length > 0 ? ` style="${nameStyleParts.join('; ')};"` : '';
     const runeCosts = LEGENDARY_RUNE_COSTS[selectedMinionId] || {};
     const runeEntries = Object.entries(runeCosts) as [RuneType, number][];
 
@@ -166,7 +183,7 @@ export class NextUpCravingComponent {
               <span class="craving-sprite-thumb">
                 ${getMinionBadgeIconSvg(selectedMinionId, isNextUp ? 26 : 22)}
               </span>
-              <span class="craving-name" style="color: ${minionInfo.accentColor}; ${isNextUp ? 'font-size: 1.05rem;' : ''}">
+              <span class="craving-name${hasCyclingAccent ? ' accent-cycle' : ''}"${nameStyleAttr}>
                 ${minionInfo.name}
               </span>
               ${
@@ -220,6 +237,16 @@ export class NextUpCravingComponent {
               `
               )
               .join('')}
+            ${
+              minionInfo.prismCost
+                ? `
+                <div class="rune-pill prism-cost-pill" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" title="${minionInfo.prismCost} Lv1 Prisms required (cost cycles across rune types)">
+                  ${getPrismIconSvg(16)}
+                  <span>${minionInfo.prismCost} Prisms</span>
+                </div>
+              `
+                : ''
+            }
           </div>
 
           <!-- Direct Reward Preview -->
