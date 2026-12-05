@@ -14,6 +14,9 @@ export const SCRIPTED_CRAVINGS_MAP: Record<number, { minionId: LegendaryMinionId
   35: { minionId: 'the_cursed', level: 260 },
   40: { minionId: 'the_colossus', level: 280 },
   45: { minionId: 'the_infernal', level: 300 },
+  110: { minionId: 'singularity', level: 520 },
+  165: { minionId: 'binary', level: 685 },
+  250: { minionId: 'tercet', level: 896 },
 };
 
 export function getAllowedPoolForSlot(slotNumber: number): LegendaryMinionId[] {
@@ -28,8 +31,13 @@ export function getAllowedPoolForSlot(slotNumber: number): LegendaryMinionId[] {
   } else if (slotNumber >= 46 && slotNumber <= 49) {
     return ['lich', 'gorgon', 'robo_chicken', 'reaper', 'cyclops', 'shield_bot', 'soul_stalker'];
   } else {
-    // 50+
-    return [...ALL_LEGENDARY_IDS];
+    // 50+ (each new legendary enters the random pool after its scripted slot)
+    return ALL_LEGENDARY_IDS.filter((id) => {
+      if (id === 'singularity') return slotNumber >= 111;
+      if (id === 'binary') return slotNumber >= 166;
+      if (id === 'tercet') return slotNumber >= 251;
+      return true;
+    });
   }
 }
 
@@ -37,9 +45,12 @@ export function generateAllCravings(): CravingDefinition[] {
   const cravings: CravingDefinition[] = [];
   let currentSlot = 1;
 
-  // Bracket 1: 101 - 200 (every 5 levels, starting from 105 -> 20 total)
-  for (let lvl = 105; lvl <= 200; lvl += 5) {
+  const pushCraving = (lvl: number) => {
     const scripted = SCRIPTED_CRAVINGS_MAP[currentSlot];
+    console.assert(
+      !scripted || scripted.level === lvl,
+      `Scripted slot ${currentSlot} expected level ${scripted?.level}, got ${lvl}`
+    );
     const isScripted = Boolean(scripted);
     const pool = isScripted && scripted ? [scripted.minionId] : getAllowedPoolForSlot(currentSlot);
 
@@ -51,45 +62,27 @@ export function generateAllCravings(): CravingDefinition[] {
       allowedPool: pool,
     });
     currentSlot++;
+  };
+
+  // Bracket 1: 101 - 200 (every 5 levels, starting from 105 -> 20 total)
+  for (let lvl = 105; lvl <= 200; lvl += 5) {
+    pushCraving(lvl);
   }
 
   // Bracket 2: 201 - 400 (every 4 levels, starting from 204 -> 50 total: slots 21 to 70)
   for (let lvl = 204; lvl <= 400; lvl += 4) {
-    const scripted = SCRIPTED_CRAVINGS_MAP[currentSlot];
-    const isScripted = Boolean(scripted);
-    const pool = isScripted && scripted ? [scripted.minionId] : getAllowedPoolForSlot(currentSlot);
-
-    cravings.push({
-      slotNumber: currentSlot,
-      level: lvl,
-      isScripted,
-      scriptedMinionId: scripted?.minionId,
-      allowedPool: pool,
-    });
-    currentSlot++;
+    pushCraving(lvl);
   }
 
   // Bracket 3: 401 - 800 (every 3 levels, starting from 403 -> 132 total: slots 71 to 202)
   for (let lvl = 403; lvl <= 800; lvl += 3) {
     if (lvl === 799) continue; // Skip known 799 anomaly per wiki notes
-    cravings.push({
-      slotNumber: currentSlot,
-      level: lvl,
-      isScripted: false,
-      allowedPool: getAllowedPoolForSlot(currentSlot),
-    });
-    currentSlot++;
+    pushCraving(lvl);
   }
 
   // Bracket 4: 801 - 1000 (every 2 levels starting from 802 -> 100 total: slots 203 to 302)
   for (let lvl = 802; lvl <= 1000; lvl += 2) {
-    cravings.push({
-      slotNumber: currentSlot,
-      level: lvl,
-      isScripted: false,
-      allowedPool: getAllowedPoolForSlot(currentSlot),
-    });
-    currentSlot++;
+    pushCraving(lvl);
   }
 
   return cravings;
